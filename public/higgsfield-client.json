@@ -1,0 +1,15 @@
+{
+  "client_id": "https://adlocalizer.netlify.app/higgsfield-client.json",
+  "client_name": "Ad Localizer",
+  "redirect_uris": [
+    "https://adlocalizer.netlify.app/.netlify/functions/higgsfield-admin"
+  ],
+  "grant_types": [
+    "authorization_code",
+    "refresh_token"
+  ],
+  "response_types": [
+    "code"
+  ],
+  "token_endpoint_auth_method": "none"
+}
