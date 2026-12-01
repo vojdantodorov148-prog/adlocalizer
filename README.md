@@ -1,6 +1,6 @@
-# Ad Localizer v3.7: browser UI + MCP
+# Ad Localizer
 
-The browser UI remains visually unchanged. The optional MCP server runs as Netlify Functions and uses Netlify Blobs for jobs, source images, output images, ZIPs, rate limits and audit logs. The Localizer needs **no Firebase project, service account, or separate storage account**. Its existing browser UI still stores the browser Kie key and Translation Library in browser localStorage; the MCP side uses a distinct server-side `KIE_API_KEY` and its own canonical translation memory.
+The browser and bot use the site owner’s Higgsfield MCP connection for new image generation and reference-image edits. In the browser, enter an Ad Localizer bot key (al_…). The server uses KIE for text translation, OCR and optional text verification. Ad Creator package PNG exports render the approved base and translated vector layers directly. Existing generation IDs created before the migration continue to use their original status provider.
 
 ## Setup without a terminal
 

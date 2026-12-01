@@ -122,30 +122,32 @@ async function transientRetry<T>(work:()=>Promise<T>):Promise<T> {
     }
   }
 }
+import {startImage,waitImage} from './higgs-images';
 async function processOne(jobId:string,job:Job,sourceIndex:number,language:string):Promise<Item> {
   const memoryKey = `memory/${job.owner}`;
   const memoryData = await stateStore().get(memoryKey,{type:'json'}) as {translationMemory:TranslationMemoryEntry[];glossary:GlossaryStore}|null;
   const memory = memoryData?.translationMemory || [], glossary = memoryData?.glossary || {};
-  const translated = await transientRetry(() => translateAd(job.sources[sourceIndex].kieUrl!,language,job.notes,process.env.KIE_API_KEY!,memory,glossary));
+  const translated = await transientRetry(() => translateAd(signedUrl(job.sources[sourceIndex].path!),language,job.notes,process.env.KIE_API_KEY!,memory,glossary));
   let canonical!:ReturnType<typeof applyCanonicalMemory>;
   await updateJSON<{translationMemory:TranslationMemoryEntry[];glossary:GlossaryStore}>(stateStore(),memoryKey,(current) => {
     canonical=applyCanonicalMemory(language,translated.segments,current?.translationMemory || [],new Map());
     return {translationMemory:canonical.entries,glossary:current?.glossary || glossary};
   });
   const prompt = buildRenderPrompt(language,canonical.segments,job.notes);
-  const taskId = await createTask(job.sources[sourceIndex].kieUrl!,job.aspectRatio,prompt,process.env.KIE_API_KEY!,job.model as 'gemini'|'chatgpt'|'grok');
-  let imageUrl = await pollTask(taskId,process.env.KIE_API_KEY!);
+  const taskId = await startImage(prompt,job.model,job.aspectRatio,signedUrl(job.sources[sourceIndex].path!));
+  let imageUrl = await waitImage(taskId);
   if (job.strictTextCheck) {
     try {
       const check = await verifyRenderedText(imageUrl,language,canonical.segments,process.env.KIE_API_KEY!);
       if (!check.matches) {
         const correction = `STRICT CORRECTION REQUIRED: ${check.issues.join('; ') || 'rendered copy differed from locked copy'}. Reproduce every EXACT REPLACEMENT character-for-character.`;
-        const retryId = await createTask(job.sources[sourceIndex].kieUrl!,job.aspectRatio,buildRenderPrompt(language,canonical.segments,job.notes,correction),process.env.KIE_API_KEY!,job.model as 'gemini'|'chatgpt'|'grok');
-        imageUrl=await pollTask(retryId,process.env.KIE_API_KEY!);
+        const retryId = await startImage(buildRenderPrompt(language,canonical.segments,job.notes,correction),job.model,job.aspectRatio,signedUrl(job.sources[sourceIndex].path!));
+        imageUrl=await waitImage(retryId);
       }
     } catch(error) { console.warn('Text verification unavailable:',String(error)); }
   }
-  const blob=await fetchResultBlob(imageUrl,process.env.KIE_API_KEY!);
+  const r=await fetch(imageUrl); if(!r.ok)throw Error('Higgsfield download failed');
+  const blob=await r.blob();
   const mime=blob.type === 'image/jpeg' ? 'image/jpeg' : blob.type === 'image/webp' ? 'image/webp' : 'image/png';
   const ext=mime === 'image/jpeg' ? 'jpg' : mime === 'image/webp' ? 'webp' : 'png';
   const path=`${job.owner}/results/${jobId}/${language}/ad_${sourceIndex+1}.${ext}`;
@@ -170,11 +172,6 @@ export async function runJob(jobId:string,dispatch:(id:string)=>Promise<void>) {
     const source=job.sources[sourceIndex];
     try {
       if (!source.path) Object.assign(source,await storeImage(job.owner,await imageFromUrl(source.url)));
-      if (!source.kieUrl) {
-        const bytes=await getAsset(source.path!);
-        const mime=source.path!.endsWith('.png')?'image/png':source.path!.endsWith('.webp')?'image/webp':'image/jpeg';
-        source.kieUrl=await uploadImage(`data:${mime};base64,${bytes.toString('base64')}`,process.env.KIE_API_KEY!);
-      }
     } catch(error) { sourceErrors.set(sourceIndex,`image_urls[${sourceIndex}]: ${String(error instanceof Error?error.message:error)}`); }
   }
   await update(jobId,(state)=>({...state,sources:job.sources,updatedAt:now()}));

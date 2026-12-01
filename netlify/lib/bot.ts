@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { env, stateStore, tokenId } from './core';
 
+import {startImage,imageStatus} from './higgs-images';
+
 export async function issueKey() {
   const key = 'al_' + randomBytes(32).toString('hex');
   const id = tokenId(key);
@@ -27,12 +29,11 @@ async function provider(path: string, body?: object) {
   return json.data;
 }
 
-export async function generate(owner: string, prompt: string) {
+export async function generate(owner: string, prompt: string, model="grok", ratio="1:1", reference?:string) {
   if (typeof prompt !== 'string' || !prompt.trim()) throw new Error('prompt: enter an image description');
-  const data = await provider('createTask', { model: 'grok-imagine/text-to-image', input: { prompt, aspect_ratio: '1:1' } });
-  if (typeof data.taskId !== 'string' || !data.taskId) throw new Error('Missing provider task ID');
+  const task = await startImage(prompt,model,ratio,reference);
   const id = 'gen_' + randomBytes(16).toString('hex');
-  await stateStore().setJSON('generation/' + owner + '/' + id, { task: data.taskId });
+  await stateStore().setJSON('generation/' + owner + '/' + id, { task, provider:'higgsfield' });
   return { job_id: id, status: 'queued' };
 }
 
@@ -40,6 +41,7 @@ export async function generationStatus(owner: string, id: string) {
   if (!/^gen_[a-f0-9]{32}$/.test(id)) throw new Error('job_id: invalid ID');
   const job = await stateStore().get('generation/' + owner + '/' + id, { type: 'json' });
   if (!job) throw new Error('job_id: not found');
+  if(job.provider==='higgsfield')return {job_id:id,...await imageStatus(job.task)};
   const data = await provider('recordInfo?taskId=' + encodeURIComponent(job.task));
   const status = data.state === 'success' ? 'done' : data.state === 'fail' ? 'failed' : 'running';
   const urls: string[] = status === 'done' ? JSON.parse(data.resultJson).resultUrls : [];

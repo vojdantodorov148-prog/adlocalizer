@@ -38,18 +38,13 @@ import {
 import { ASPECT_RATIOS, RECOMMENDED_COUNTRIES, CORE_MARKETS, COUNTRIES } from './options';
 import {
   buildRenderPrompt,
-  createTask,
-  fetchResultBlob,
   IMAGE_MODELS,
   imageModelConfig,
-  pollTask,
-  translateAd,
-  uploadImage,
-  verifyRenderedText,
   type ImageModelId,
 } from './kie';
 
-const API_KEY_STORAGE = 'kie_api_key';
+import { createTask, fetchResultBlob, pollTask, translateAd, uploadImage, verifyRenderedText } from './image-api';
+const API_KEY_STORAGE = 'adlocalizer_bot_key';
 
 interface AdRef {
   id: string;
@@ -204,7 +199,7 @@ export default function App() {
       strictStatus = 'checking';
       patchResult(result.id, { stageLabel: 'Checking exact text…', strictStatus });
       try {
-        const verification = await verifyRenderedText(image, result.market, segments, apiKey);
+        const verification = await verifyRenderedText(taskId, result.market, segments, apiKey);
         if (verification.matches) {
           strictStatus = 'passed';
         } else {
@@ -312,7 +307,7 @@ export default function App() {
     if (!result.image) return;
     setZipStatus(`Downloading ${result.market}…`);
     try {
-      const blob = await fetchResultBlob(result.image, apiKey);
+      const blob = await fetchResultBlob(result.image);
       saveAs(blob, fileNameFor(result));
       setZipStatus('Downloaded');
     } catch {
@@ -339,7 +334,7 @@ export default function App() {
     for (const result of ready) {
       setZipStatus(`Preparing ${completed}/${ready.length}…`);
       try {
-        const blob = await fetchResultBlob(result.image!, apiKey);
+        const blob = await fetchResultBlob(result.image!);
         const path = folders ? `${safeName(result.market)}/${fileNameFor(result)}` : fileNameFor(result);
         zip.file(path, blob);
         saved += 1;
@@ -570,7 +565,7 @@ export default function App() {
         </> : <div className="flex-1 flex items-center justify-center p-12 relative"><div className="absolute inset-0 opacity-5 pointer-events-none" style={{ backgroundImage: 'radial-gradient(#0a0a0a 1px, transparent 1px)', backgroundSize: '24px 24px' }} /><div className="text-center max-w-sm relative"><div className="w-24 h-24 mx-auto border border-black rounded-full flex items-center justify-center mb-8"><ImageIcon className="w-8 h-8" /></div><h3 className="text-xl font-semibold mb-2">Ready to Localize</h3><p className="text-gray-500 text-sm">Upload a master creative, choose markets and generate consistent native-language versions.</p></div></div>}
       </section>
 
-      {showKeyDialog && <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"><div className="max-w-md w-full bg-white rounded-2xl shadow-2xl p-8"><button onClick={() => setShowKeyDialog(false)} className="float-right text-gray-400 hover:text-black"><X /></button><div className="w-16 h-16 mx-auto border-2 border-black rounded-full flex items-center justify-center mb-6"><KeyRound className="w-6 h-6" /></div><h2 className="text-2xl font-bold mb-3 text-center">kie.ai API Key</h2><p className="text-gray-600 mb-4 text-sm text-center">Stored only in this browser.</p><input type="password" value={keyInput} onChange={(event) => setKeyInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') saveKey(); }} placeholder="sk-…" className="w-full border-2 border-gray-300 rounded-lg p-3 focus:border-black focus:outline-none text-sm mb-4" /><button onClick={saveKey} disabled={!keyInput.trim()} className="w-full py-4 bg-black text-white font-bold text-sm uppercase tracking-widest rounded-lg disabled:opacity-30">Save Key</button>{apiKey && <button onClick={clearKey} className="w-full py-3 text-red-500 text-xs uppercase tracking-widest font-bold">Remove stored key</button>}</div></div>}
+      {showKeyDialog && <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"><div className="max-w-md w-full bg-white rounded-2xl shadow-2xl p-8"><button onClick={() => setShowKeyDialog(false)} className="float-right text-gray-400 hover:text-black"><X /></button><div className="w-16 h-16 mx-auto border-2 border-black rounded-full flex items-center justify-center mb-6"><KeyRound className="w-6 h-6" /></div><h2 className="text-2xl font-bold mb-3 text-center">Ad Localizer API key</h2><p className="text-gray-600 mb-4 text-sm text-center">Use your bot key to access Higgsfield image generation.</p><input type="password" value={keyInput} onChange={(event) => setKeyInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') saveKey(); }} placeholder="al_…" className="w-full border-2 border-gray-300 rounded-lg p-3 focus:border-black focus:outline-none text-sm mb-4" /><button onClick={saveKey} disabled={!keyInput.trim()} className="w-full py-4 bg-black text-white font-bold text-sm uppercase tracking-widest rounded-lg disabled:opacity-30">Save Key</button>{apiKey && <button onClick={clearKey} className="w-full py-3 text-red-500 text-xs uppercase tracking-widest font-bold">Remove stored key</button>}</div></div>}
 
       {editingResult && <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"><div className="max-w-3xl w-full max-h-[90vh] overflow-y-auto bg-white rounded-2xl shadow-2xl p-7"><div className="flex items-start justify-between gap-4 mb-5"><div><h2 className="text-2xl font-bold">Locked Translation</h2><p className="text-sm text-gray-500 mt-1">{editingResult.market} · Ad {editingResult.referenceIndex + 1}</p></div><button onClick={() => setEditingResultId(null)} className="text-gray-400 hover:text-black"><X /></button></div><div className="space-y-3">{draftSegments.map((segment, index) => <div key={`${segment.original}-${index}`} className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3 border border-gray-200 rounded-xl"><div><span className="block text-[9px] font-bold uppercase tracking-widest text-gray-400 mb-1">Original · {segment.role || 'text'}</span><p className="text-sm leading-relaxed">{segment.original}</p></div><div><span className="block text-[9px] font-bold uppercase tracking-widest text-gray-400 mb-1">Final exact copy</span><textarea value={segment.final} onChange={(event) => setDraftSegments((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, final: event.target.value } : item))} className="w-full min-h-20 border border-gray-300 rounded-lg p-2 text-sm focus:border-black focus:outline-none" /></div></div>)}</div><div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-6"><button onClick={() => approveDraft(false)} className="py-3 border border-black rounded-lg font-bold text-xs uppercase tracking-widest hover:bg-black/5"><ShieldCheck className="inline w-4 h-4 mr-2" />Approve &amp; Lock</button><button onClick={() => approveDraft(true)} className="py-3 bg-black text-white rounded-lg font-bold text-xs uppercase tracking-widest hover:bg-black/80"><RefreshCw className="inline w-4 h-4 mr-2" />Save &amp; Re-render</button></div></div></div>}
 

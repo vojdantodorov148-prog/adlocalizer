@@ -1,8 +1,10 @@
 import type { Config } from '@netlify/functions';
 import { botOwner, generate, generationStatus, issueKey } from '../lib/bot';
-import { env, isAuthorized, stateStore } from '../lib/core';
+import { env, isAuthorized, stateStore, imageFromBase64, storeImage, ownedPath } from '../lib/core';
 import { createJob, languageOptions, options, publicJob } from '../lib/jobs';
 import { dispatchJob } from '../lib/dispatch';
+
+import {translateAd, verifyRenderedText} from '../../src/kie';
 
 export default async function handler(req: Request) {
   const url = new URL(req.url);
@@ -25,6 +27,18 @@ export default async function handler(req: Request) {
     if (req.method === 'GET' && path.startsWith('jobs/')) {
       const id = path.slice(5);
       return reply(id.startsWith('gen_') ? await generationStatus(owner, id) : await publicJob(owner, id));
+    }
+    if(req.method==='POST' && ['upload','translate','verify','render'].includes(path)){
+      const body=await req.json();
+      if(path==='upload')return reply({url:(await storeImage(owner,imageFromBase64(body.data))).url});
+      if(path==='verify'){
+        const job=await generationStatus(owner,body.id);
+        if(!job.results[0])return reply({error:'Image not ready'},409);
+        return reply(await verifyRenderedText(job.results[0].url,body.market,body.segments,env('KIE_API_KEY')));
+      }
+      if(!ownedPath(body.url,owner))return reply({error:'Upload a source image first'},400);
+      if(path==='translate')return reply(await translateAd(body.url,body.market,body.instructions,env('KIE_API_KEY'),body.memory,body.glossary));
+      return reply(await generate(owner,body.prompt,body.model,body.ratio,body.url),202);
     }
     if (req.method === 'POST' && ['generate','localize'].includes(path)) {
       const body = await req.json().catch(() => null);
