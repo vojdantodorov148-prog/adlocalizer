@@ -28,7 +28,7 @@ export default async (req:Request) => {
     }
     if (action==='translate') {
       if (m.source_sha256!==source_sha256 || !COUNTRIES.includes(market)) return reply({error:'Review the current package and select a market'},409);
-      return reply({texts:await translateLayers(m.blocks.filter((b:any)=>b.editable).map((b:any)=>({id:b.id,text:b.text})),market,env('KIE_API_KEY'))});
+      return reply({texts:await translateLayers(m.blocks.filter((b:any)=>b.editable).map((b:any)=>({id:b.id,text:b.text})),market,env('VIDLAB_API_KEY'))});
     }
     const assets:Record<string,string>={};
     for (const key of ['original','preview','base','font','license']) if (m.assets[key]) assets[key]=assetLink(m.assets[key],key);

@@ -3,7 +3,7 @@ import JSZip from 'jszip';
 import { assetStore, getAsset, imageFromUrl, jobsStore, ownedPath, saveAsset, signedUrl, stateStore, storeImage, updateJSON, validateUrl } from './core';
 import { adCreatorSources } from './ad-creator';
 import { COUNTRIES, ASPECT_RATIOS } from '../../src/options';
-import { IMAGE_MODELS, uploadImage, translateAd, createTask, pollTask, buildRenderPrompt, fetchResultBlob, verifyRenderedText } from '../../src/kie';
+import { IMAGE_MODELS, translateAd, buildRenderPrompt, verifyRenderedText } from '../../src/kie';
 import { applyCanonicalMemory, type FinalSegment, type TranslationMemoryEntry, type GlossaryStore } from '../../src/localization';
 
 export type JobState = 'queued'|'running'|'done'|'failed';
@@ -127,7 +127,7 @@ async function processOne(jobId:string,job:Job,sourceIndex:number,language:strin
   const memoryKey = `memory/${job.owner}`;
   const memoryData = await stateStore().get(memoryKey,{type:'json'}) as {translationMemory:TranslationMemoryEntry[];glossary:GlossaryStore}|null;
   const memory = memoryData?.translationMemory || [], glossary = memoryData?.glossary || {};
-  const translated = await transientRetry(() => translateAd(signedUrl(job.sources[sourceIndex].path!),language,job.notes,process.env.KIE_API_KEY!,memory,glossary));
+  const translated = await transientRetry(() => translateAd(signedUrl(job.sources[sourceIndex].path!),language,job.notes,process.env.VIDLAB_API_KEY!,memory,glossary));
   let canonical!:ReturnType<typeof applyCanonicalMemory>;
   await updateJSON<{translationMemory:TranslationMemoryEntry[];glossary:GlossaryStore}>(stateStore(),memoryKey,(current) => {
     canonical=applyCanonicalMemory(language,translated.segments,current?.translationMemory || [],new Map());
@@ -138,7 +138,7 @@ async function processOne(jobId:string,job:Job,sourceIndex:number,language:strin
   let imageUrl = await waitImage(taskId);
   if (job.strictTextCheck) {
     try {
-      const check = await verifyRenderedText(imageUrl,language,canonical.segments,process.env.KIE_API_KEY!);
+      const check = await verifyRenderedText(imageUrl,language,canonical.segments,process.env.VIDLAB_API_KEY!);
       if (!check.matches) {
         const correction = `STRICT CORRECTION REQUIRED: ${check.issues.join('; ') || 'rendered copy differed from locked copy'}. Reproduce every EXACT REPLACEMENT character-for-character.`;
         const retryId = await startImage(buildRenderPrompt(language,canonical.segments,job.notes,correction),job.model,job.aspectRatio,signedUrl(job.sources[sourceIndex].path!));

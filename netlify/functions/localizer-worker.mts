@@ -9,7 +9,7 @@ export default async (request: Request) => {
   try {
     id = String((await request.json()).job_id || '');
     if (!/^[a-f0-9-]{32,36}$/i.test(id) || !verifyInternal(id, request.headers.get('x-internal-signature'))) return;
-    env('KIE_API_KEY');
+    env('VIDLAB_API_KEY');
     await runJob(id, (next) => dispatchJob(next, request.url));
   } catch (error) {
     console.error('Ad Localizer worker:', id, String(error));

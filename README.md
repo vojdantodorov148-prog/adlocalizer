@@ -1,12 +1,12 @@
 # Ad Localizer
 
-The browser and bot use the site owner’s Higgsfield MCP connection for new image generation and reference-image edits. In the browser, enter an Ad Localizer bot key (al_…). The server uses KIE for text translation, OCR and optional text verification. Ad Creator package PNG exports render the approved base and translated vector layers directly. Existing generation IDs created before the migration continue to use their original status provider.
+The browser and bot use the site owner’s Higgsfield MCP connection for new image generation and reference-image edits. In the browser, enter an Ad Localizer bot key (al_…). The server uses VidLab for text translation, OCR and optional text verification. Ad Creator package PNG exports render the approved base and translated vector layers directly. Existing generation IDs created before the migration continue to use their original status provider.
 
 ## Setup without a terminal
 
 1. Unzip the source project. Upload its files **inside the folder**, including `package.json`, `netlify.toml`, `src/`, and `netlify/`, to a GitHub repository. In GitHub, `Add file` → `Upload files` accepts a dragged folder. Do not upload only the ZIP or `dist`.
 2. In the existing Netlify Ad Localizer site: `Project configuration` → `Developer settings` → `Continuous deployment` → `Repository` → `Link repository`. Choose that repository. Build command `npm run build`, publish directory `dist` (also in `netlify.toml`). Netlify will deploy the UI and MCP Functions from the repository. The old static drag-and-drop deployment cannot deploy functions.
-3. In that Netlify site, `Project configuration` → `Environment variables`, create `ADLOCALIZER_MCP_TOKEN` (a random long secret that you also give to your agent) and `KIE_API_KEY` (your Kie API key), available to Functions in Production. For the Ad Creator integration, also create `ADCREATOR_MCP_URL=https://adcreatorpro.netlify.app/mcp` and `ADCREATOR_MCP_TOKEN` (the token used by Ad Creator PRO's MCP server). Mark both tokens and the Kie key as secrets. Do not prefix these with `VITE_` or put them into GitHub.
+3. In that Netlify site, `Project configuration` → `Environment variables`, create `ADLOCALIZER_MCP_TOKEN` (a random long secret that you also give to your agent) and `VIDLAB_API_KEY` (your VidLab API key), available to Functions in Production. For the Ad Creator integration, also create `ADCREATOR_MCP_URL=https://adcreatorpro.netlify.app/mcp` and `ADCREATOR_MCP_TOKEN` (the token used by Ad Creator PRO's MCP server). Mark both tokens and the VidLab key as secrets. Do not prefix these with `VITE_` or put them into GitHub.
 4. Trigger a production deploy after adding/changing environment variables. Connect the agent to `https://YOUR-SITE.netlify.app/mcp`, Streamable HTTP, header `Authorization: Bearer YOUR_ADLOCALIZER_MCP_TOKEN`.
 
 Netlify sets up Blobs automatically when the functions first use them. The read-only runtime `URL` variable is provided by Netlify. Ad Localizer needs no Firebase variable or service account. For the Ad Creator PRO connection, see below.
@@ -65,7 +65,7 @@ The browser setup above is sufficient. If you deploy via CLI, these are the exac
 
 ```bash
 netlify env:set ADLOCALIZER_MCP_TOKEN "<YOUR_RANDOM_SECRET>" --scope functions --context production --secret
-netlify env:set KIE_API_KEY "<YOUR_KIE_KEY>" --scope functions --context production --secret
+netlify env:set VIDLAB_API_KEY "<YOUR_VIDLAB_KEY>" --scope functions --context production --secret
 # To connect finished Ad Creator PRO jobs (run against the Ad Localizer site):
 netlify env:set ADCREATOR_MCP_URL "https://adcreatorpro.netlify.app/mcp" --site adlocalizer --scope functions --context production
 netlify env:set ADCREATOR_MCP_TOKEN "<AD_CREATOR_PRO_MCP_TOKEN>" --site adlocalizer --scope functions --context production --secret

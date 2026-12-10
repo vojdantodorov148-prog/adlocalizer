@@ -34,10 +34,10 @@ export default async function handler(req: Request) {
       if(path==='verify'){
         const job=await generationStatus(owner,body.id);
         if(!job.results[0])return reply({error:'Image not ready'},409);
-        return reply(await verifyRenderedText(job.results[0].url,body.market,body.segments,env('KIE_API_KEY')));
+        return reply(await verifyRenderedText(job.results[0].url,body.market,body.segments,env('VIDLAB_API_KEY')));
       }
       if(!ownedPath(body.url,owner))return reply({error:'Upload a source image first'},400);
-      if(path==='translate')return reply(await translateAd(body.url,body.market,body.instructions,env('KIE_API_KEY'),body.memory,body.glossary));
+      if(path==='translate')return reply(await translateAd(body.url,body.market,body.instructions,env('VIDLAB_API_KEY'),body.memory,body.glossary));
       return reply(await generate(owner,body.prompt,body.model,body.ratio,body.url),202);
     }
     if (req.method === 'POST' && ['generate','localize'].includes(path)) {

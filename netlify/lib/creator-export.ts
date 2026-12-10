@@ -52,7 +52,7 @@ export async function localizeCreator(owner:string,origin:string,job_id:string,o
     if(!texts) {
       if(entry.lease!==lease) return {status:'translating',market,...info};
       try {
-        texts = await translateLayers(info.blocks,market,env('KIE_API_KEY'));
+        texts = await translateLayers(info.blocks,market,env('VIDLAB_API_KEY'));
         const saved = await updateJSON<Entry>(store,key,current=>current?.lease===lease?{texts}:current || {});
         if(!saved.texts) return {status:'translating',market,...info};
         texts=saved.texts;
